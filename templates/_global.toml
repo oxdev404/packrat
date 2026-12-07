@@ -1,0 +1,45 @@
+# =============================================================================
+# Packrat — Global Config Template
+# -----------------------------------------------------------------------------
+# Copy this file into Packrat's flatpak config directory
+#
+# These act as DEFAULTS applied to every game. A game's own config (~/.var/app/io.Oxware.Packrat/config/Packrat/<yourgame>.toml) overrides these when it sets them.
+#
+# NOTE: The global config has no name / game_path / prefix_path / flags (those are per-game only).
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# When true, runs the game with no network access (flatpak-spawn --no-network). Defaults to the global config value (false if not set there).
+#   Example: no_network = true
+# ---------------------------------------------------------------------------
+# no_network = false
+
+# ---------------------------------------------------------------------------
+# When true, routes the game's traffic through Tor by setting ALL_PROXY / HTTP_PROXY / HTTPS_PROXY to localhost:19150. Defaults to the global config value (false if not set there).
+#   Example: tor_proxy = true
+# ---------------------------------------------------------------------------
+# tor_proxy = false
+
+# ---------------------------------------------------------------------------
+# The Proton runner to be used. Defaults to "GE-Proton" which auto-downloads and updates the latest Proton build by GloriousEggroll if it does not exist already in ~/.local/share/Steam/compatibilitytools.d/
+#   Example: proton = "Proton-CachyOS Latest"
+# ---------------------------------------------------------------------------
+# proton = ""
+
+# ---------------------------------------------------------------------------
+# Extra environment variables passed to the game as --env=KEY=VALUE. Leave empty for none.
+#   Example entries (uncomment / adjust):
+#     RADV_TEX_ANISO           = "2"
+#     MESA_VK_WSI_PRESENT_MODE = "fifo"
+#     MANGOHUD_CONFIG          = "no_display,full,toggle_hud=Insert"
+#     DXVK_CONFIG              = "dxgi.syncInterval=0"
+# ---------------------------------------------------------------------------
+# [env]
+
+# ---------------------------------------------------------------------------
+# WINEDLLOVERRIDES for this game (sent as --env=WINEDLLOVERRIDES="..."). Valid overrides: "n,b" (both, default), "n" (native), "b" (builtin), "d" (disabled).
+#   Example entries (uncomment / adjust):
+#     vcruntime140   = "n"
+#     d3dcompiler_47 = "n,b"
+# ---------------------------------------------------------------------------
+# [dll_overrides]

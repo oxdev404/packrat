@@ -1,0 +1,78 @@
+# =============================================================================
+# Packrat — Game Config Template
+# -----------------------------------------------------------------------------
+# Copy this file into Packrat's flatpak config directory and rename it after your game
+#   e.g.: ~/.var/app/io.Oxware.Packrat/config/Packrat/<yourgame>.toml
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# Display name shown in the Packrat UI.
+#   Example: name = "My Game"
+# ---------------------------------------------------------------------------
+name = "__PACKRAT_GAME_NAME__"
+
+# ---------------------------------------------------------------------------
+# Absolute path to the game executable that umu-run launches.
+#   Example: game_path = "~/Games/MyGame/game.exe"
+# ---------------------------------------------------------------------------
+game_path = "__PACKRAT_GAME_PATH__"
+
+# ---------------------------------------------------------------------------
+# WINEPREFIX (Proton prefix) directory for this game. Leave empty ("") to auto-default to ~/Games/Packrat/<config filename>.
+#   Example: prefix_path = "~/Games/Packrat/mygame"
+# ---------------------------------------------------------------------------
+# prefix_path = ""
+
+# ---------------------------------------------------------------------------
+# Extra arguments appended to the game's command. Leave empty ("") for none.
+#   Example: flags = "-dx12 -fullscreen"
+# ---------------------------------------------------------------------------
+# flags = ""
+
+# ---------------------------------------------------------------------------
+# When true, runs the game with no network access (flatpak-spawn --no-network). Defaults to the global config value (false if not set there).
+#   Example: no_network = true
+# ---------------------------------------------------------------------------
+# no_network = false
+
+# ---------------------------------------------------------------------------
+# When true, routes the game's traffic through Tor by setting ALL_PROXY / HTTP_PROXY / HTTPS_PROXY to localhost:19150. Defaults to the global config value (false if not set there).
+#   Example: tor_proxy = true
+# ---------------------------------------------------------------------------
+# tor_proxy = false
+
+# ---------------------------------------------------------------------------
+# The Proton runner to be used. Defaults to "GE-Proton" which auto-downloads and updates the latest Proton build by GloriousEggroll if it does not exist already in ~/.local/share/Steam/compatibilitytools.d/
+#   Example: proton = "Proton-CachyOS Latest"
+# ---------------------------------------------------------------------------
+# proton = ""
+
+# ---------------------------------------------------------------------------
+# Extra environment variables passed to the game as --env=KEY=VALUE. Leave empty for none.
+#   Example entries (uncomment / adjust):
+#     RADV_TEX_ANISO           = "2"
+#     MESA_VK_WSI_PRESENT_MODE = "fifo"
+#     MANGOHUD_CONFIG          = "no_display,full,toggle_hud=Insert"
+#     DXVK_CONFIG              = "dxgi.syncInterval=0"
+# ---------------------------------------------------------------------------
+# [env]
+
+# ---------------------------------------------------------------------------
+# When false, this game does NOT inherit env vars from the global config (only its own [env] is used).
+#   Example: inherit_global_env = false
+# ---------------------------------------------------------------------------
+# inherit_global_env = true
+
+# ---------------------------------------------------------------------------
+# WINEDLLOVERRIDES for this game (sent as --env=WINEDLLOVERRIDES="..."). Valid overrides: "n,b" (both, default), "n" (native), "b" (builtin), "d" (disabled).
+#   Example entries (uncomment / adjust):
+#     vcruntime140   = "n"
+#     d3dcompiler_47 = "n,b"
+# ---------------------------------------------------------------------------
+# [dll_overrides]
+
+# ---------------------------------------------------------------------------
+# When false, this game does NOT inherit DLL overrides from the global config (only its own [dll_overrides] is used).
+#   Example: inherit_global_dll_overrides = false
+# ---------------------------------------------------------------------------
+# inherit_global_dll_overrides = true
