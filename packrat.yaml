@@ -83,7 +83,9 @@ modules:
         path: ARTIDEPS.yml
       - type: git
         url: https://gitlab.torproject.org/tpo/core/arti.git
-        tag: arti-v2.8.0
+        tag: arti-v2.9.0
+        commit: 1feb307b60d84e6e87d5477728d2465b785e2f42
+        disable-submodules: true
       - arti-cargo-sources.json
 
   - name: packrat
