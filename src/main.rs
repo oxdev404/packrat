@@ -318,12 +318,16 @@ fn main() -> io::Result<()> {
                             let len = games_unwrapped.len();
                             let next = games_list_state.selected().unwrap_or(0);
                             games_list_state.select(Some(if next + 1 >= len { 0 } else { next + 1 }));
+                            cli_scroll_y = 0;
+                            cli_scroll_x = 0;
                             continue;
                         }
                         KeyCode::Char('k') | KeyCode::Up => {
                             let len = games_unwrapped.len();
                             let prev = games_list_state.selected().unwrap_or(0);
                             games_list_state.select(Some(if prev == 0 { len - 1 } else { prev - 1 }));
+                            cli_scroll_y = 0;
+                            cli_scroll_x = 0;
                             continue;
                         }
                         KeyCode::Enter |
