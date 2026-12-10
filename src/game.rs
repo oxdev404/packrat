@@ -1,7 +1,6 @@
 use ratatui::{
     style::{Color, Style},
     text::{Line, Span},
-    widgets::{Paragraph, Wrap},
 };
 use serde::Deserialize;
 use std::{cell::RefCell, collections::{BTreeMap, VecDeque}, fs, path::{Path, PathBuf}, process::Command, sync::{Arc, Mutex}};
@@ -72,8 +71,7 @@ pub struct Game {
     #[serde(skip)]
     pub console_output: Arc<Mutex<VecDeque<String>>>,
     #[serde(skip)]
-    pub preview: RefCell<Option<Paragraph<'static>>>,
-
+    pub preview: RefCell<Option<Vec<Line<'static>>>>,
 }
 
 impl Game {
@@ -171,13 +169,12 @@ impl Game {
         output
     }
 
-    pub fn render_command(&self) -> Paragraph<'static> {
+    pub fn render_command(&self) -> Vec<Line<'static>> {
         if !self.error.is_empty() {
             if let Some(p) = self.preview.borrow().as_ref() {
                 return p.clone();
             }
-            let p = Paragraph::new(Line::from(Span::styled(self.error.clone(), Style::default().fg(Color::Red))))
-                .wrap(Wrap { trim: true });
+            let p = vec![Line::from(Span::styled(self.error.clone(), Style::default().fg(Color::Red)))];
             *self.preview.borrow_mut() = Some(p.clone());
             return p;
         }
@@ -201,8 +198,9 @@ impl Game {
             tokens.splice(pos..pos + supervisor_script.len(), ["<SUPERVISOR_SCRIPT>".to_string()]);
         }
 
-        let mut spans = Vec::new();
+        let mut lines = Vec::new();
         let mut stop_coloring = false;
+        let mut current_line = Vec::new();
         for token in tokens {
             let span = match token {
                 t if stop_coloring => Span::raw(t),
@@ -217,13 +215,22 @@ impl Game {
                 t if t == dirs::data_local_dir().unwrap().join("umu-run") => Span::styled(t, Style::default().fg(Color::LightBlue)),
                 t => { stop_coloring = true; Span::raw(t) },
             };
-            spans.push(span);
-            spans.push(Span::raw(" "));
+            if stop_coloring {
+                current_line.push(span);
+                current_line.push(Span::raw(" "));
+            } else {
+                if !current_line.is_empty() {
+                    lines.push(Line::from(std::mem::take(&mut current_line)));
+                }
+                lines.push(Line::from(vec![span]));
+            }
+        }
+        if !current_line.is_empty() {
+            lines.push(Line::from(current_line));
         }
 
-        let p = Paragraph::new(Line::from(spans)).wrap(Wrap { trim: true });
-        *self.preview.borrow_mut() = Some(p.clone());
-        p
+        *self.preview.borrow_mut() = Some(lines.clone());
+        lines
     }
 
     fn merge_global(&mut self, global: &GlobalConfig) {

@@ -158,6 +158,8 @@ fn main() -> io::Result<()> {
     let mut show_popup = false;
     let mut confirming_delete = false;
     let mut tab_selection = 0;
+    let mut cli_scroll_y = 0;
+    let mut cli_scroll_x = 0;
     ratatui::run(|terminal| {
         loop {
             if games_list_state.selected().is_none() && !games.lock().unwrap().is_empty(){
@@ -181,6 +183,8 @@ fn main() -> io::Result<()> {
                     &show_popup,
                     &error_message.lock().unwrap(),
                     &confirming_delete,
+                    &mut cli_scroll_y,
+                    &mut cli_scroll_x,
                 )
             })?;
             if event::poll(Duration::from_millis(ANIMATION_FRAME_TIME_MS as u64))? {
@@ -252,6 +256,18 @@ fn main() -> io::Result<()> {
                         continue;
                     }
                     match key.code {
+                        KeyCode::PageUp => {
+                            cli_scroll_y = cli_scroll_y.saturating_sub(1); continue;
+                        }
+                        KeyCode::PageDown => {
+                            cli_scroll_y = cli_scroll_y.saturating_add(1); continue;
+                        }
+                        KeyCode::Home => {
+                            cli_scroll_x = cli_scroll_x.saturating_sub(1); continue;
+                        }
+                        KeyCode::End => {
+                            cli_scroll_x = cli_scroll_x.saturating_add(1); continue;
+                        }
                         KeyCode::Char('l') | KeyCode::Right => {
                             tab_selection = (tab_selection + 1) % 4; continue;
                         }
@@ -444,8 +460,10 @@ fn render(
     show_popup: &bool,
     error_message: &String,
     confirming_delete: &bool,
+    cli_scroll_y: &mut u16,
+    cli_scroll_x: &mut u16,
 ) {
-    render_games(frame, games, protons, list_state, selected_game, tab_selection, liveness);
+    render_games(frame, games, protons, list_state, selected_game, tab_selection, liveness, cli_scroll_y, cli_scroll_x);
     render_controls(frame, show_controls);
     render_popup(frame, textarea, show_popup);
     error_popup(frame, error_message);
@@ -460,6 +478,8 @@ fn render_games(
     selected_game: Option<&Game>,
     tab_selection: &mut i8,
     liveness: &HashMap<String, (OwnedFd, OwnedFd)>,
+    cli_scroll_y: &mut u16,
+    cli_scroll_x: &mut u16,
 ) {
     let layout = Layout::horizontal([Constraint::Percentage(20), Constraint::Fill(1)]);
     let [games_area, config_area] = frame.area().layout(&layout);
@@ -510,8 +530,17 @@ fn render_games(
     if let Some(game) = selected_game {
         block = block.title(game.name.as_str()).title_bottom(format!("Config Path = {}", game.config_path));
 
-        let command = game.render_command();
-        let preview_cmd = command.block(Block::bordered().title("CLI Preview"));
+        let lines = game.render_command();
+        let max_scroll = (lines.len() as u16).saturating_sub(layout[0].height.saturating_sub(2));
+        *cli_scroll_y = (*cli_scroll_y).min(max_scroll);
+        let max_line_width = lines.iter().map(|l| l.width() as u16).max().unwrap_or(0);
+        let max_scroll_x = max_line_width.saturating_sub(layout[0].width.saturating_sub(2));
+        *cli_scroll_x = (*cli_scroll_x).min(max_scroll_x);
+        let preview_cmd = Paragraph::new(lines).scroll((*cli_scroll_y, *cli_scroll_x)).block(
+            Block::bordered()
+                .title("CLI Preview")
+                .title_bottom("PageUp = scroll up, PageDown = scroll down, Home = scroll left, End = scroll right")
+        );
 
         frame.render_widget(preview_cmd, layout[0]);
 
