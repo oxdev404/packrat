@@ -77,10 +77,7 @@ modules:
       - cargo --offline fetch --manifest-path Cargo.toml --verbose
       - cargo build --offline --release -p arti --features http-connect
       - install -Dm0755 target/release/arti ${FLATPAK_DEST}/bin/arti
-      - install -Dm644 ARTIDEPS.yml ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/arti/ARTIDEPS.yml
     sources:
-      - type: file
-        path: ARTIDEPS.yml
       - type: git
         url: https://gitlab.torproject.org/tpo/core/arti.git
         tag: arti-v2.9.0
@@ -103,6 +100,7 @@ modules:
       - install -Dm0644 rat.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
       - install -Dm644 LICENSE.txt ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/LICENSE.txt
       - install -Dm644 THIRDPARTY.yml ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/THIRDPARTY.yml
+      - install -Dm644 ARTIDEPS.yml ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/arti/ARTIDEPS.yml
     sources:
       - type: dir
         path: .
