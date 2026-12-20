@@ -110,17 +110,22 @@ where
         .collect()
 }
 
-const ALPHABET: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-const BASE: u128 = 62;
-const LEN: usize = 7;
+pub fn generate_unique_string() -> String {
+    const CHARSET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const LEN: usize = 8;
 
-pub fn encode_ms() -> String {
-    let mut ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
-    let mut buf = [b'0'; LEN];
-    for i in (0..LEN).rev() {
-        buf[i] = ALPHABET[(ts % BASE) as usize];
-        ts /= BASE;
-    }
-    assert!(ts == 0, "timestamp exceeds {LEN} chars");
-    String::from_utf8(buf.to_vec()).unwrap()
+    let mut state = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos() as u64;
+
+    (0..LEN)
+        .map(|_| {
+            state ^= state >> 12;
+            state ^= state << 25;
+            state ^= state >> 27;
+            let value = state.wrapping_mul(0x2545F4914F6CDD1D);
+            CHARSET[(value >> 33) as usize % CHARSET.len()] as char
+        })
+        .collect()
 }

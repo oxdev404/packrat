@@ -219,7 +219,7 @@ fn main() -> io::Result<()> {
                                 if text.is_empty() { continue; }
 
                                 let file_path = config_path
-                                    .join(format!("{}-{}", sanitize_filename(&text), encode_ms()))
+                                    .join(format!("{}-{}", sanitize_filename(&text), generate_unique_string()))
                                     .with_added_extension("toml");
 
                                 let Some(exe_path) = render_filechooser() else {
