@@ -52,7 +52,11 @@ pub fn ensure_umu_run() -> io::Result<PathBuf> {
         let ver = Command::new(&umu_run).arg("--version").output()
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
-        if ver == release.tag_name {
+        let installed = ver
+            .split_whitespace()
+            .position(|w| w == "version")
+            .and_then(|i| ver.split_whitespace().nth(i + 1));
+        if installed == Some(release.tag_name.as_str()) {
             return Ok(umu_run);
         }
     }
