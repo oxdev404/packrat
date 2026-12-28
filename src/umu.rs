@@ -36,6 +36,10 @@ pub fn ensure_umu_run() -> io::Result<PathBuf> {
     else {
         return Err(io::Error::new(io::ErrorKind::Other, "failed to run curl"))?;
     };
+    if !api.status.success() {
+        let stderr = String::from_utf8_lossy(&api.stderr);
+        return Err(io::Error::new(io::ErrorKind::Other, format!("curl failed to fetch release info: {}", stderr.trim())))?;
+    }
     let Ok(release) = serde_json::from_slice::<Release>(&api.stdout) else {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "failed to parse release JSON"))?;
     };
