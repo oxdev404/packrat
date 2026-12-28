@@ -678,6 +678,7 @@ fn error_popup(frame: &mut Frame, error_message: &String) {
         .title_bottom("Enter = close");
 
     let paragraph = Paragraph::new(error_message.as_str())
+        .wrap(Wrap { trim: true })
         .block(block);
 
     frame.render_widget(Clear, area);
