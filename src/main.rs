@@ -15,6 +15,8 @@ use std::{
     collections::{HashMap, VecDeque}, fs::{self, File}, io::{self, BufRead, BufReader, Read, Write}, os::{fd::{AsRawFd, FromRawFd, OwnedFd}, unix::process::CommandExt}, path::Path, process::{Command, Stdio}, sync::{Arc, Mutex, Once}, time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+const TAB_TITLES: [&str; 5] = ["Config", "Environmental Variables", "DLL Overrides", "CLI Preview", "Output"];
+
 static mut SINGLE_INSTANCE_VAL : Option<SingleInstance> = None;
 static SINGLE_INSTANCE_VAL_LOCK: Once = Once::new();
 
@@ -253,10 +255,11 @@ fn main() -> io::Result<()> {
                     }
                     match key.code {
                         KeyCode::Char('l') | KeyCode::Right => {
-                            tab_selection = (tab_selection + 1) % 4; continue;
+                            tab_selection = (tab_selection + 1) % (TAB_TITLES.len() as i8); continue;
                         }
                         KeyCode::Char('h') | KeyCode::Left => {
-                            tab_selection = (tab_selection + 3) % 4; continue;
+                            const TAB_TITLES_LENGTH: i8 = TAB_TITLES.len() as i8;
+                            tab_selection = (tab_selection + TAB_TITLES_LENGTH - 1) % TAB_TITLES_LENGTH; continue;
                         }
                         KeyCode::Char('g') => {
                             let path = config_path.join("_global.toml");
@@ -399,7 +402,7 @@ fn main() -> io::Result<()> {
                                 liveness_wait.lock().unwrap().remove(&config_path_wait);
                             });
 
-                            tab_selection = 3;
+                            tab_selection = (TAB_TITLES.len() as i8) - 1;
                             continue;
                         }
                         KeyCode::Char('e') => {
@@ -496,8 +499,7 @@ fn render_games(
     // Right half
 
     let mut block = Block::bordered();
-    let inner = block.inner(config_area);
-    let layout = Layout::vertical([Constraint::Percentage(50), Constraint::Fill(1)]).split(inner);
+    let right_half_area = block.inner(config_area);
 
     let selected_game: Option<&Game> = if let Some(game) = selected_game {
         Some(game)
@@ -509,11 +511,6 @@ fn render_games(
 
     if let Some(game) = selected_game {
         block = block.title(game.name.as_str()).title_bottom(format!("Config Path = {}", game.config_path));
-
-        let command = game.render_command();
-        let preview_cmd = command.block(Block::bordered().title("CLI Preview"));
-
-        frame.render_widget(preview_cmd, layout[0]);
 
         match tab_selection {
             0 => {
@@ -528,7 +525,7 @@ fn render_games(
                     ("Proxy SOCKS5-capable and HTTP-proxy-aware clients via Tor?", proxy_str.as_str()),
                     ("Disable networking?", no_network_str.as_str()),
                 ];
-                let inner_width = layout[1].width.saturating_sub(2) as usize;
+                let inner_width = right_half_area.width.saturating_sub(2) as usize;
                 let text: Vec<Line> = entries.iter().enumerate().map(|(i, (label, value))| {
                     let bg = if i % 2 == 1 { Style::new().bg(Color::Rgb(28, 28, 38)) } else { Style::new() };
                     let mut line = Line::from(vec![
@@ -542,7 +539,7 @@ fn render_games(
                 }).collect();          
 
                 let para = Paragraph::new(text).wrap(Wrap { trim: true }).block(Block::bordered());
-                frame.render_widget(para, layout[1]);
+                frame.render_widget(para, right_half_area);
             }
             1 => {
                 let rows = zebra_rows(
@@ -555,7 +552,7 @@ fn render_games(
                 .header(Row::new(["Name", "Value"]).style(Style::new().bold()))
                 .block(Block::bordered().title_bottom(format!("Inherit global values = {}", game.inherit_global_env)));
 
-                frame.render_widget(table, layout[1]);
+                frame.render_widget(table, right_half_area);
             }
             2 => {
                 let rows = zebra_rows(
@@ -568,9 +565,10 @@ fn render_games(
                 .header(Row::new(["Name", "Value"]).style(Style::new().bold()))
                 .block(Block::bordered().title_bottom(format!("Inherit global values = {}", game.inherit_global_dll_overrides)));
 
-                frame.render_widget(table, layout[1]);
+                frame.render_widget(table, right_half_area);
             }
-            3 => {
+            3 => { frame.render_widget(game.render_command().block(Block::bordered()), right_half_area); }
+            4 => {
                 let output = game.console_output
                     .lock()
                     .unwrap()
@@ -578,22 +576,22 @@ fn render_games(
                     .cloned()
                     .collect::<Vec<String>>()
                     .join("\n");
-                let inner_height = (layout[1].height).saturating_sub(2) as usize;
+                let inner_height = (right_half_area.height).saturating_sub(2) as usize;
                 let total_lines = output.lines().count();
                 let max_offset = total_lines.saturating_sub(inner_height) as u16;
                 let para = Paragraph::new(output)
                     .scroll((max_offset, 0))
                     .wrap(Wrap { trim: true })
                     .block(Block::bordered());
-                frame.render_widget(para, layout[1]);
+                frame.render_widget(para, right_half_area);
             }
             _ => {}
         }
 
-        let tabs = Tabs::new(vec!["Config", "Environmental Variables", "DLL Overrides", "Output"])
+        let tabs = Tabs::new(TAB_TITLES)
             .select(*tab_selection as usize)
             .divider(symbols::DOT);
-        frame.render_widget(tabs, layout[1] + Offset::new(1, 0));
+        frame.render_widget(tabs, right_half_area + Offset::new(1, 0));
     }
 
     frame.render_widget(&block, config_area);
