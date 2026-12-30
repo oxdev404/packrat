@@ -3,16 +3,17 @@ use std::{fs, io::{self, Stdout}, os::fd::{FromRawFd, OwnedFd}, path::{Path, Pat
 use native_dialog::DialogBuilder;
 use ratatui::{Terminal, backend::CrosstermBackend, init, restore, style::{Color, Style}, widgets::Row};
 
-use crate::{game::Game, global::GlobalConfig};
+use crate::{game::Game, global::GlobalConfig, i18n};
 
 pub fn render_filechooser() -> Option<PathBuf> {
+    let t = i18n::detect();
     let path = DialogBuilder::file()
         .set_location("~/Games")
-        .add_filter("Executable", ["exe"])
-        .add_filter("Batch file", ["bat"])
-        .add_filter("Batch script", ["cmd"])
-        .add_filter("PowerShell script", ["ps1"])
-        .add_filter("Windows Installer package", ["msi"])
+        .add_filter(t.filter_executable, ["exe"])
+        .add_filter(t.filter_batch_file, ["bat"])
+        .add_filter(t.filter_batch_script, ["cmd"])
+        .add_filter(t.filter_powershell_script, ["ps1"])
+        .add_filter(t.filter_windows_installer, ["msi"])
         .open_single_file()
         .show()
         .unwrap();
@@ -91,7 +92,7 @@ pub fn load_protons(proton_path: &Path) -> String {
             }
         }
     }
-    protons.push("GE-Proton (default, auto-downloaded)".to_string());
+    protons.push(i18n::detect().ge_proton_default.to_string());
     protons.join(", ")
 }
 

@@ -1,8 +1,9 @@
 mod game;
-mod utils;
 mod global;
+mod i18n;
 mod umu;
-use crate::{game::Game, utils::*, umu::ensure_umu_run};
+mod utils;
+use crate::{game::Game, umu::ensure_umu_run, utils::*};
 
 use crossterm::event::{self, KeyCode, KeyModifiers};
 use notify::{RecursiveMode, Watcher};
@@ -15,12 +16,16 @@ use std::{
     collections::{HashMap, VecDeque}, fs::{self, File}, io::{self, BufRead, BufReader, Read, Write}, os::{fd::{AsRawFd, FromRawFd, OwnedFd}, unix::process::CommandExt}, path::Path, process::{Command, Stdio}, sync::{Arc, Mutex, Once}, time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-const TAB_TITLES: [&str; 5] = ["Config", "Environmental Variables", "DLL Overrides", "CLI Preview", "Output"];
+const TAB_COUNT: usize = 5;
+fn tab_titles(t: &i18n::Translations) -> [&'static str; TAB_COUNT] {
+    [t.tab_config, t.tab_env, t.tab_dll_overrides, t.tab_cli_preview, t.tab_output]
+}
 
 static mut SINGLE_INSTANCE_VAL : Option<SingleInstance> = None;
 static SINGLE_INSTANCE_VAL_LOCK: Once = Once::new();
 
 fn main() -> io::Result<()> {
+    let t = i18n::detect();
     let instance =  SingleInstance::new("io.Oxware.Packrat");
     match instance{
         Ok(inst) => {
@@ -32,7 +37,7 @@ fn main() -> io::Result<()> {
                     })
                 }
             } else {
-                println!("Packrat is already running.");
+                println!("{}", t.already_running);
                 return Ok(());
             }
         },
@@ -50,14 +55,14 @@ fn main() -> io::Result<()> {
     let games = Arc::new(Mutex::new(Vec::new()));
     let games_clone = Arc::clone(&games);
     let config_path = dirs::config_dir()
-        .expect("could not determine config directory")
+        .expect(t.no_config_dir)
         .join("Packrat");
     let config_path_for_watcher = config_path.clone();
 
     let protons = Arc::new(Mutex::new(String::new()));
     let protons_clone = Arc::clone(&protons);
     let proton_path = dirs::data_local_dir()
-        .expect("could not determine local directory")
+        .expect(t.no_local_dir)
         .join("Steam/compatibilitytools.d");
     let proton_path_for_watcher = proton_path.clone();
 
@@ -80,7 +85,7 @@ fn main() -> io::Result<()> {
 
     std::thread::spawn(move || {
         if let Err(e) = ensure_umu_run() {
-            error_message_clone_umu.lock().unwrap().push_str(&format!("Failed to install umu: {e}"));
+            error_message_clone_umu.lock().unwrap().push_str(&t.umu_install_failed.replace("{}", &e.to_string()));
         }
     });
 
@@ -104,12 +109,12 @@ fn main() -> io::Result<()> {
             Ok(mut child) => {
                 if let Ok(status) = child.wait() {
                     if !status.success() {
-                        error_message_clone_arti.lock().unwrap().push_str(&format!("arti exited with {status}"));
+                        error_message_clone_arti.lock().unwrap().push_str(&t.arti_exited.replace("{}", &status.to_string()));
                     }
                 }
             }
             Err(e) => {
-                error_message_clone_arti.lock().unwrap().push_str(&format!("failed to start arti: {e}"));
+                error_message_clone_arti.lock().unwrap().push_str(&t.arti_start_failed.replace("{}", &e.to_string()));
             },
         }
         std::thread::park();
@@ -135,7 +140,7 @@ fn main() -> io::Result<()> {
                     }
                 }
                 Err(e) => {
-                    error_message_clone_watcher.lock().unwrap().push_str(&format!("failed to start directory watcher: {e}"));
+                    error_message_clone_watcher.lock().unwrap().push_str(&t.watcher_start_failed.replace("{}", &e.to_string()));
                 }
             },
         )
@@ -255,11 +260,11 @@ fn main() -> io::Result<()> {
                     }
                     match key.code {
                         KeyCode::Char('l') | KeyCode::Right => {
-                            tab_selection = (tab_selection + 1) % (TAB_TITLES.len() as i8); continue;
+                            tab_selection = (tab_selection + 1) % (TAB_COUNT as i8); continue;
                         }
                         KeyCode::Char('h') | KeyCode::Left => {
-                            const TAB_TITLES_LENGTH: i8 = TAB_TITLES.len() as i8;
-                            tab_selection = (tab_selection + TAB_TITLES_LENGTH - 1) % TAB_TITLES_LENGTH; continue;
+                            const TAB_COUNT_I8: i8 = TAB_COUNT as i8;
+                            tab_selection = (tab_selection + TAB_COUNT_I8 - 1) % TAB_COUNT_I8; continue;
                         }
                         KeyCode::Char('g') => {
                             let path = config_path.join("_global.toml");
@@ -337,7 +342,7 @@ fn main() -> io::Result<()> {
                                 let game = selected_game;
                                 if !game.error.is_empty() { continue; }
                                 if exe_path.is_none() && game.game_path.is_empty() {
-                                    error_message_unwrapped.push_str("Please specify an .exe file");
+                                    error_message_unwrapped.push_str(t.specify_exe);
                                     continue;
                                 }
                                 if liveness_unwrapped.contains_key(&game.config_path) {
@@ -402,7 +407,7 @@ fn main() -> io::Result<()> {
                                 liveness_wait.lock().unwrap().remove(&config_path_wait);
                             });
 
-                            tab_selection = (TAB_TITLES.len() as i8) - 1;
+                            tab_selection = (TAB_COUNT as i8) - 1;
                             continue;
                         }
                         KeyCode::Char('e') => {
@@ -448,11 +453,12 @@ fn render(
     error_message: &String,
     confirming_delete: &bool,
 ) {
-    render_games(frame, games, protons, list_state, selected_game, tab_selection, liveness);
-    render_controls(frame, show_controls);
-    render_popup(frame, textarea, show_popup);
-    error_popup(frame, error_message);
-    render_delete(frame, confirming_delete, selected_game);
+    let t = i18n::detect();
+    render_games(frame, games, protons, list_state, selected_game, tab_selection, liveness, t);
+    render_controls(frame, show_controls, t);
+    render_popup(frame, textarea, show_popup, t);
+    error_popup(frame, error_message, t);
+    render_delete(frame, confirming_delete, selected_game, t);
 }
 
 fn render_games(
@@ -463,6 +469,7 @@ fn render_games(
     selected_game: Option<&Game>,
     tab_selection: &mut i8,
     liveness: &HashMap<String, (OwnedFd, OwnedFd)>,
+    t: &i18n::Translations,
 ) {
     let layout = Layout::horizontal([Constraint::Percentage(20), Constraint::Fill(1)]);
     let [games_area, config_area] = frame.area().layout(&layout);
@@ -478,7 +485,7 @@ fn render_games(
                     .file_stem()
                     .map(|s| s.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                return Line::from(Span::styled(format!("{} (ERROR)", stem), Color::Red));
+                return Line::from(Span::styled(format!("{}{}", stem, t.error_suffix), Color::Red));
             }
             if liveness.get(item.config_path.as_str()).is_some() {
                 return Line::from(format!("{}{}", running_char, &item.name));
@@ -487,8 +494,8 @@ fn render_games(
         })
         .collect();
     let block = Block::bordered()
-        .title("Games")
-        .title_bottom("(`) = show controls");
+        .title(t.games)
+        .title_bottom(t.games_title_bottom);
     let list = List::new(items)
         .highlight_style(Modifier::REVERSED)
         .highlight_symbol("> ")
@@ -510,20 +517,20 @@ fn render_games(
     };
 
     if let Some(game) = selected_game {
-        block = block.title(game.name.as_str()).title_bottom(format!("Config Path = {}", game.config_path));
+        block = block.title(game.name.as_str()).title_bottom(t.config_path.replace("{}", game.config_path.as_str()));
 
         match tab_selection {
             0 => {
                 let proxy_str = game.tor_proxy.to_string();
                 let no_network_str = game.no_network.to_string();
                 let entries = [
-                    ("Exe Path", game.game_path.as_str()),
-                    ("Flags", game.flags.as_str()),
-                    ("Prefix Path", game.prefix_path.as_str()),
-                    ("Proton", game.proton.as_str()),
-                    ("Available Protons", protons),
-                    ("Proxy SOCKS5-capable and HTTP-proxy-aware clients via Tor?", proxy_str.as_str()),
-                    ("Disable networking?", no_network_str.as_str()),
+                    (t.exe_path, game.game_path.as_str()),
+                    (t.flags, game.flags.as_str()),
+                    (t.prefix_path, game.prefix_path.as_str()),
+                    (t.proton, game.proton.as_str()),
+                    (t.available_protons, protons),
+                    (t.tor_proxy_label, proxy_str.as_str()),
+                    (t.no_network_label, no_network_str.as_str()),
                 ];
                 let inner_width = right_half_area.width.saturating_sub(2) as usize;
                 let text: Vec<Line> = entries.iter().enumerate().map(|(i, (label, value))| {
@@ -549,8 +556,8 @@ fn render_games(
                     rows,
                     [Constraint::Percentage(50), Constraint::Fill(1)],
                 )
-                .header(Row::new(["Name", "Value"]).style(Style::new().bold()))
-                .block(Block::bordered().title_bottom(format!("Inherit global values = {}", game.inherit_global_env)));
+                .header(Row::new([t.name, t.value]).style(Style::new().bold()))
+                .block(Block::bordered().title_bottom(t.inherit_global_values.replace("{}", &game.inherit_global_env.to_string())));
 
                 frame.render_widget(table, right_half_area);
             }
@@ -562,8 +569,8 @@ fn render_games(
                     rows,
                     [Constraint::Percentage(50), Constraint::Fill(1)],
                 )
-                .header(Row::new(["Name", "Value"]).style(Style::new().bold()))
-                .block(Block::bordered().title_bottom(format!("Inherit global values = {}", game.inherit_global_dll_overrides)));
+                .header(Row::new([t.name, t.value]).style(Style::new().bold()))
+                .block(Block::bordered().title_bottom(t.inherit_global_values.replace("{}", &game.inherit_global_dll_overrides.to_string())));
 
                 frame.render_widget(table, right_half_area);
             }
@@ -588,7 +595,7 @@ fn render_games(
             _ => {}
         }
 
-        let tabs = Tabs::new(TAB_TITLES)
+        let tabs = Tabs::new(tab_titles(t))
             .select(*tab_selection as usize)
             .divider(symbols::DOT);
         frame.render_widget(tabs, right_half_area + Offset::new(1, 0));
@@ -597,7 +604,7 @@ fn render_games(
     frame.render_widget(&block, config_area);
 }
 
-fn render_controls(frame: &mut Frame, show_controls: &bool) {
+fn render_controls(frame: &mut Frame, show_controls: &bool, t: &i18n::Translations) {
     if !show_controls {
         return;
     }
@@ -607,41 +614,41 @@ fn render_controls(frame: &mut Frame, show_controls: &bool) {
         .centered(Constraint::Percentage(80), Constraint::Percentage(80));
 
     let controls = [
-        ("↑/k", "Navigate up"),
-        ("↓/j", "Navigate down"),
-        ("←/h", "Navigate tabs left"),
-        ("→/l", "Navigate tabs right"),
-        ("a", "Add a game"),
-        ("Enter", "Run the selected game"),
-        ("r", "Run a specific .exe in the selected game's prefix"),
-        ("c", "Run winecfg for the selected game's prefix"),
-        ("w", "Run wineconsole for the selected game's prefix"),
-        ("d", "Run regedit for the selected game's prefix"),
-        ("p", "Open the control panel for the selected game's prefix"),
-        ("ctrl+q", "Stop the selected game"),
-        ("e", "Edit the selected game's config file"),
-        ("E", "Edit the selected game's config file via external editor"),
-        ("g", "Edit the global config file"),
-        ("G", "Edit the global config file via external editor"),
-        ("Delete", "Delete the selected game"),
+        ("↑/k", t.nav_up),
+        ("↓/j", t.nav_down),
+        ("←/h", t.nav_tab_left),
+        ("→/l", t.nav_tab_right),
+        ("a", t.ctl_add_game),
+        ("Enter", t.ctl_run),
+        ("r", t.ctl_run_exe),
+        ("c", t.ctl_winecfg),
+        ("w", t.ctl_wineconsole),
+        ("d", t.ctl_regedit),
+        ("p", t.ctl_control_panel),
+        ("ctrl+q", t.ctl_stop),
+        ("e", t.ctl_edit_config),
+        ("E", t.ctl_edit_config_external),
+        ("g", t.ctl_edit_global),
+        ("G", t.ctl_edit_global_external),
+        ("Delete", t.ctl_delete),
     ];
     let rows = zebra_rows(controls.into_iter());
     let table = Table::new(
         rows,
         [Constraint::Percentage(10), Constraint::Fill(1)],
     )
-    .header(Row::new(["Key", "Description"]).style(Style::new().bold()))
+    .header(Row::new([t.key, t.description]).style(Style::new().bold()))
     .block(
         Block::bordered()
-            .title("Controls")
-            .title_bottom("Esc/Enter/(`) = close")
+            .title(t.controls_title)
+            .title_bottom(t.controls_title_bottom)
     );
 
     frame.render_widget(Clear, area);
     frame.render_widget(table, area);
 }
 
-fn render_popup(frame: &mut Frame, textarea: &mut TextArea, show_popup: &bool) {
+fn render_popup(frame: &mut Frame, textarea: &mut TextArea, show_popup: &bool, t: &i18n::Translations) {
     if !*show_popup {
         return;
     }
@@ -650,8 +657,8 @@ fn render_popup(frame: &mut Frame, textarea: &mut TextArea, show_popup: &bool) {
         Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(Color::LightBlue))
-            .title("Add Game")
-            .title_bottom("esc = cancel, enter = confirm and proceed to .exe file selection"),
+            .title(t.add_game)
+            .title_bottom(t.add_game_title_bottom),
     );
 
     let area = frame
@@ -664,7 +671,7 @@ fn render_popup(frame: &mut Frame, textarea: &mut TextArea, show_popup: &bool) {
     frame.render_widget(&*textarea, area);
 }
 
-fn error_popup(frame: &mut Frame, error_message: &String) {
+fn error_popup(frame: &mut Frame, error_message: &String, t: &i18n::Translations) {
     if error_message.is_empty() { return; }
 
     let area = frame
@@ -674,8 +681,8 @@ fn error_popup(frame: &mut Frame, error_message: &String) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(Color::Red))
-        .title("Error")
-        .title_bottom("Enter = close");
+        .title(t.error)
+        .title_bottom(t.enter_close);
 
     let paragraph = Paragraph::new(error_message.as_str())
         .wrap(Wrap { trim: true })
@@ -685,7 +692,7 @@ fn error_popup(frame: &mut Frame, error_message: &String) {
     frame.render_widget(paragraph, area);
 }
 
-fn render_delete(frame: &mut Frame, confirming_delete: &bool, selected_game: Option<&Game>) {
+fn render_delete(frame: &mut Frame, confirming_delete: &bool, selected_game: Option<&Game>, t: &i18n::Translations) {
     if !*confirming_delete {
         return;
     }
@@ -697,10 +704,10 @@ fn render_delete(frame: &mut Frame, confirming_delete: &bool, selected_game: Opt
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(Color::Red))
-        .title(format!("Delete \"{}\"?", game.name.as_str()))
-        .title_bottom(format!("n = no, y = yes, Y = yes and delete prefix ({})", game.prefix_path));
+        .title(t.delete_title.replace("{}", game.name.as_str()))
+        .title_bottom(t.delete_title_bottom.replace("{}", game.prefix_path.as_str()));
     
-    let text = Paragraph::new("This will not delete your game files and only remove it from your library.")
+    let text = Paragraph::new(t.delete_body)
             .wrap(Wrap { trim: true })
             .block(block);
 

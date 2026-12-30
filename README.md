@@ -24,6 +24,10 @@ flatpak run --command=flathub-build org.flatpak.Builder --user --install --disab
 ```
 [Learn more](https://docs.flathub.org/docs/for-app-authors/submission#build-and-install)
 
+## AI Usage
+
+AI was used only to assist in generating the UI translations (see `src/i18n.rs`).
+
 ## Special Thanks
 - [Ratatui](https://ratatui.rs/)
 - [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher)
