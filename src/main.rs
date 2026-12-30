@@ -400,11 +400,14 @@ fn main() -> io::Result<()> {
                             std::thread::spawn(move || capture_output(output_stdout, stdout));
                             std::thread::spawn(move || capture_output(output_stderr, stderr));
 
+                            let inhibitor = ScreenInhibitor::new();
+
                             let liveness_wait = Arc::clone(&liveness);
                             let config_path_wait = config_path;
                             std::thread::spawn(move || {
                                 let _ = child.wait();
                                 liveness_wait.lock().unwrap().remove(&config_path_wait);
+                                drop(inhibitor);
                             });
 
                             tab_selection = (TAB_COUNT as i8) - 1;

@@ -1,9 +1,42 @@
 use std::{fs, io::{self, Stdout}, os::fd::{FromRawFd, OwnedFd}, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
 
+use ashpd::desktop::inhibit::{InhibitFlags, InhibitOptions, InhibitProxy};
 use native_dialog::DialogBuilder;
 use ratatui::{Terminal, backend::CrosstermBackend, init, restore, style::{Color, Style}, widgets::Row};
 
 use crate::{game::Game, global::GlobalConfig, i18n};
+
+pub struct ScreenInhibitor {
+    request: ashpd::desktop::Request<()>,
+}
+
+impl ScreenInhibitor {
+    pub fn new() -> Option<Self> {
+        let request = ashpd::zbus::block_on(async {
+            let proxy = InhibitProxy::new().await.ok()?;
+            let request = proxy
+                .inhibit(
+                    None,
+                    InhibitFlags::IDLE,
+                    InhibitOptions::default().set_reason("Game is running"),
+                )
+                .await
+                .ok()?;
+            Some(request)
+        })?;
+
+        Some(Self { request })
+    }
+}
+
+impl Drop for ScreenInhibitor {
+    fn drop(&mut self) {
+        let request = &self.request;
+        let _ = ashpd::zbus::block_on(async {
+            let _ = request.close().await;
+        });
+    }
+}
 
 pub fn render_filechooser() -> Option<PathBuf> {
     let t = i18n::detect();
