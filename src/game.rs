@@ -192,7 +192,7 @@ impl Game {
             .get_args()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
-        let supervisor_script = vec!["/usr/bin/bash", "-c", SUPERVISOR, "packrat", &self.config_path, "0"];
+        let supervisor_script = vec!["--forward-fd=0", "/usr/bin/bash", "-c", SUPERVISOR, "packrat", &self.config_path, "0"];
         
         let mut tokens = vec![program];
         tokens.extend(args);
